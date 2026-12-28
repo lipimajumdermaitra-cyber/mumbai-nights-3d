@@ -14,7 +14,11 @@ var active_vehicle: CharacterBody3D = null
 var hud: CanvasLayer
 var rain_particles: GPUParticles3D
 var splash_particles: GPUParticles3D
+var moon_light: DirectionalLight3D
+var world_env: Environment
 var rain_on: bool = true
+var low_gfx: bool = false
+var fps_timer: float = 0.0
 
 var cash: int = 0
 var mission_stage: int = 0 # 0 = pickup, 1 = dropoff
@@ -63,17 +67,19 @@ func _setup_environment() -> void:
 
 	var we := WorldEnvironment.new()
 	we.environment = env
+	world_env = env
 	add_child(we)
 
-	# Soft moonlight directional light with soft PCF shadows
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
-	moon.light_color = Color(0.56, 0.72, 1.0)
-	moon.light_energy = 0.85
-	moon.shadow_enabled = true
-	moon.shadow_blur = 2.4
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	add_child(moon)
+	# Fast single-split soft moonlight shadow tuned for Snapdragon 680 (Adreno 610)
+	moon_light = DirectionalLight3D.new()
+	moon_light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
+	moon_light.light_color = Color(0.56, 0.72, 1.0)
+	moon_light.light_energy = 0.88
+	moon_light.shadow_enabled = true
+	moon_light.shadow_blur = 1.2
+	moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon_light.directional_shadow_max_distance = 52.0
+	add_child(moon_light)
 
 	# Mobile-friendly real-time reflection probe (RT-style wet road & car-paint reflections)
 	var probe := ReflectionProbe.new()
@@ -169,30 +175,23 @@ func _build_city_slice() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
 
-	# East side: Art-Deco heritage & modern glass skyline (two rows deep for realistic depth!)
-	for i in range(18):
-		var z := -152.0 + i * 18.0
+	# East side: Art-Deco heritage & modern glass skyline (emissive neon + windows, zero extra light cost)
+	for i in range(14):
+		var z := -144.0 + i * 22.0
 		var glb_path := "res://assets/models/mumbai_building_a.glb" if i % 2 == 0 else "res://assets/models/mumbai_building_b.glb"
 		var bldg := _load_glb(glb_path)
 		if bldg != null:
-			bldg.position = Vector3(24.0 + rng.randf_range(0.0, 2.5), 0.2, z)
+			bldg.position = Vector3(24.0 + rng.randf_range(0.0, 2.0), 0.2, z)
 			bldg.rotation_degrees = Vector3(0, -90.0, 0)
 			add_child(bldg)
-		# Background skyline tower silhouette
-		if i % 2 == 1:
+		# Sparse background skyline silhouette for depth
+		if i % 3 == 1:
 			var bg_t := _load_glb("res://assets/models/mumbai_building_b.glb")
 			if bg_t != null:
-				bg_t.position = Vector3(44.0 + rng.randf_range(0.0, 6.0), 0.2, z + rng.randf_range(-5.0, 5.0))
-				bg_t.scale = Vector3(1.15, rng.randf_range(1.1, 1.65), 1.15)
+				bg_t.position = Vector3(45.0 + rng.randf_range(0.0, 5.0), 0.2, z + rng.randf_range(-4.0, 4.0))
+				bg_t.scale = Vector3(1.15, rng.randf_range(1.15, 1.55), 1.15)
 				bg_t.rotation_degrees = Vector3(0, -90.0, 0)
 				add_child(bg_t)
-		# Neon shopfront bounce lights
-		var nl := OmniLight3D.new()
-		nl.position = Vector3(16.8, 4.2, z)
-		nl.omni_range = 15.0
-		nl.light_energy = 2.8
-		nl.light_color = Color(0.14, 0.94, 0.88) if i % 2 == 0 else Color(1.0, 0.28, 0.58)
-		add_child(nl)
 
 	# BEST bus stops along east sidewalk
 	for z in [-84.0, -12.0, 60.0]:
@@ -202,7 +201,7 @@ func _build_city_slice() -> void:
 			stop.rotation_degrees = Vector3(0, -90.0, 0)
 			add_child(stop)
 
-	# Streetlamps + volumetric light cones + sodium OmniLights (Marine Drive Queen's Necklace)
+	# Streetlamps + volumetric cones; OmniLights only every 48m for smooth SD680 cluster perf
 	for z in range(-144, 150, 24):
 		for side in [-1, 1]:
 			var lamp := _load_glb("res://assets/models/street_lamp.glb")
@@ -212,31 +211,32 @@ func _build_city_slice() -> void:
 				lamp.rotation_degrees = Vector3(0, 90.0 if side == -1 else -90.0, 0)
 				add_child(lamp)
 			var light_pos := Vector3(lx + (1.4 if side == -1 else -1.4), 5.85, float(z))
-			var ol := OmniLight3D.new()
-			ol.position = light_pos
-			ol.light_color = Color(1.0, 0.72, 0.28)
-			ol.light_energy = 4.2
-			ol.omni_range = 22.0
-			add_child(ol)
+			if abs(z) % 48 == 0:
+				var ol := OmniLight3D.new()
+				ol.position = light_pos
+				ol.light_color = Color(1.0, 0.72, 0.28)
+				ol.light_energy = 4.0
+				ol.omni_range = 24.0
+				add_child(ol)
 			_add_volumetric_cone(light_pos, Color(1.0, 0.72, 0.30), 5.8, 0.26, 3.0, 0.14)
 
-	# Marine Drive promenade railings & tetrapods
-	for z in range(-150, 154, 8):
+	# Marine Drive promenade railings & tetrapods (spaced for smooth mobile draw calls)
+	for z in range(-144, 148, 12):
 		var rail := _load_glb("res://assets/models/sea_railing.glb")
 		if rail != null:
 			rail.position = Vector3(-19.5, 0.2, float(z))
 			rail.rotation_degrees = Vector3(0, 90.0, 0)
 			add_child(rail)
 
-	for i in range(44):
+	for i in range(24):
 		var tp := _load_glb("res://assets/models/tetrapod.glb")
 		if tp != null:
-			tp.position = Vector3(-22.2 - rng.randf_range(0.0, 2.2), -0.4, -150.0 + i * 7.0)
+			tp.position = Vector3(-22.2 - rng.randf_range(0.0, 2.2), -0.4, -145.0 + i * 12.5)
 			tp.rotation_degrees = Vector3(rng.randf_range(-18, 18), rng.randf_range(0, 360), rng.randf_range(-18, 18))
 			add_child(tp)
 
 	# Coastal palm trees along the promenade
-	for z in range(-140, 144, 24):
+	for z in range(-136, 140, 28):
 		var palm := _load_glb("res://assets/models/palm_tree.glb")
 		if palm != null:
 			palm.position = Vector3(-16.2, 0.2, float(z))
@@ -301,16 +301,16 @@ func _build_sea_link_landmark() -> void:
 
 
 func _build_rain_and_splashes() -> void:
-	# Heavy monsoon rain streaks
+	# Mobile-tuned monsoon rain streaks (450 crisp streaks, 4x less overdraw)
 	rain_particles = GPUParticles3D.new()
-	rain_particles.amount = 1800
-	rain_particles.lifetime = 0.95
-	rain_particles.preprocess = 1.0
-	rain_particles.visibility_aabb = AABB(Vector3(-34, -15, -34), Vector3(68, 38, 68))
+	rain_particles.amount = 450
+	rain_particles.lifetime = 0.85
+	rain_particles.preprocess = 0.8
+	rain_particles.visibility_aabb = AABB(Vector3(-28, -15, -28), Vector3(56, 34, 56))
 
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(26.0, 1.0, 26.0)
+	pm.emission_box_extents = Vector3(22.0, 1.0, 22.0)
 	pm.direction = Vector3(0.10, -1.0, 0.0)
 	pm.spread = 4.0
 	pm.initial_velocity_min = 26.0
@@ -318,9 +318,9 @@ func _build_rain_and_splashes() -> void:
 	rain_particles.process_material = pm
 
 	var streak := BoxMesh.new()
-	streak.size = Vector3(0.018, 0.92, 0.018)
+	streak.size = Vector3(0.026, 1.15, 0.026)
 	var sm := StandardMaterial3D.new()
-	sm.albedo_color = Color(0.76, 0.86, 1.0, 0.44)
+	sm.albedo_color = Color(0.76, 0.86, 1.0, 0.42)
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	streak.material = sm
@@ -328,11 +328,11 @@ func _build_rain_and_splashes() -> void:
 	rain_particles.position = Vector3(0, 18.0, 0)
 	add_child(rain_particles)
 
-	# Ground mist / rain splash particles along the wet road
+	# Lightweight ground rain splash particles
 	splash_particles = GPUParticles3D.new()
-	splash_particles.amount = 420
-	splash_particles.lifetime = 0.45
-	splash_particles.visibility_aabb = AABB(Vector3(-28, -2, -28), Vector3(56, 6, 56))
+	splash_particles.amount = 110
+	splash_particles.lifetime = 0.40
+	splash_particles.visibility_aabb = AABB(Vector3(-22, -2, -22), Vector3(44, 6, 44))
 	var spm := ParticleProcessMaterial.new()
 	spm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	spm.emission_box_extents = Vector3(18.0, 0.2, 18.0)
@@ -430,15 +430,25 @@ func _setup_hud() -> void:
 	hud.on_look_delta = func(dx, dy): player.rotate_camera(dx, dy)
 	hud.enter_exit_pressed.connect(_on_enter_exit)
 	hud.rain_toggle_pressed.connect(_on_toggle_rain)
+	hud.gfx_toggle_pressed.connect(_on_toggle_gfx)
 	hud.sprint_changed.connect(func(a): player.sprint_active = a)
 	add_child(hud)
 	hud.set_cash(cash)
 
 
+func _on_toggle_gfx() -> void:
+	low_gfx = not low_gfx
+	get_viewport().scaling_3d_scale = 0.56 if low_gfx else 0.72
+	moon_light.shadow_enabled = not low_gfx
+	world_env.glow_enabled = not low_gfx
+	splash_particles.emitting = rain_on and (not low_gfx)
+	hud.set_gfx_label("LOW" if low_gfx else "MED")
+
+
 func _on_toggle_rain() -> void:
 	rain_on = not rain_on
 	rain_particles.emitting = rain_on
-	splash_particles.emitting = rain_on
+	splash_particles.emitting = rain_on and (not low_gfx)
 	hud.set_rain_label(rain_on)
 
 
@@ -470,7 +480,12 @@ func _find_nearest_vehicle(max_dist: float) -> CharacterBody3D:
 	return best
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	fps_timer += delta
+	if fps_timer >= 0.4:
+		fps_timer = 0.0
+		hud.set_fps(int(Engine.get_frames_per_second()))
+
 	var focus_pos: Vector3 = active_vehicle.global_position if active_vehicle != null else player.global_position
 	rain_particles.global_position = Vector3(focus_pos.x, 18.0, focus_pos.z)
 	splash_particles.global_position = Vector3(focus_pos.x, 0.12, focus_pos.z)

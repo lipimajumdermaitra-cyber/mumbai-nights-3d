@@ -1,15 +1,15 @@
 ; Engine configuration file.
-; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
+; Optimized for Snapdragon 680 (Adreno 610) — targeting 40-60 FPS.
 
 config_version=5
 
 [application]
 
 config/name="Mumbai Nights 3D"
-config/description="Mumbai Monsoon Night Open-World 3D RPG Prototype (Phase 1 Vertical Slice)"
+config/description="Mumbai Monsoon Night Open-World 3D RPG (Mobile Optimized for SD680)"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
+run/max_fps=60
 
 [display]
 
@@ -29,5 +29,9 @@ pointing/emulate_mouse_from_touch=true
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=2
+scaling_3d/scale=0.72
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=0
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
 environment/defaults/default_clear_color=Color(0.03, 0.045, 0.08, 1)

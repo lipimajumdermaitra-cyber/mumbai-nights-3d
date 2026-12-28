@@ -29,23 +29,12 @@ void vertex() {
 }
 
 void fragment() {
-    vec2 p = v_world.xz * noise_scale;
-    float n1 = noise(p);
-    float n2 = noise(p * 3.1 + vec2(5.2, 1.9));
-    float n = n1 * 0.65 + n2 * 0.35;
-
-    // Concrete tile seam pattern
+    float n = noise(v_world.xz * noise_scale);
     vec2 tile = abs(fract(v_world.xz * 0.5) - 0.5);
     float seam = smoothstep(0.46, 0.495, max(tile.x, tile.y));
 
-    float eps = 0.05;
-    float hx = noise((v_world.xz + vec2(eps, 0.0)) * noise_scale * 2.5);
-    float hz = noise((v_world.xz + vec2(0.0, eps)) * noise_scale * 2.5);
-    float hc = noise(v_world.xz * noise_scale * 2.5);
-
-    ALBEDO = mix(base_color * (0.82 + n * 0.36), base_color * 0.45, seam);
-    AO = mix(1.0, 0.48, seam);
-    ROUGHNESS = clamp(mix(wet_roughness - 0.14, wet_roughness + 0.24, n), 0.06, 0.92);
-    METALLIC = 0.08 * (1.0 - n);
-    NORMAL = normalize(vec3((hc - hx) * 1.4, (hc - hz) * 1.4, 1.0));
+    ALBEDO = mix(base_color * (0.85 + n * 0.30), base_color * 0.48, seam);
+    AO = mix(1.0, 0.52, seam);
+    ROUGHNESS = clamp(mix(wet_roughness - 0.12, wet_roughness + 0.22, n), 0.08, 0.90);
+    METALLIC = 0.06 * (1.0 - n);
 }

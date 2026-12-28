@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal enter_exit_pressed
 signal rain_toggle_pressed
+signal gfx_toggle_pressed
 signal sprint_changed(active: bool)
 
 var joy_vec: Vector2 = Vector2.ZERO
@@ -21,11 +22,13 @@ var on_look_delta: Callable
 
 var enter_btn: Button
 var rain_btn: Button
+var gfx_btn: Button
 var sprint_btn: Button
 var drive_panel: Control
 var mission_lbl: Label
 var cash_lbl: Label
 var speed_lbl: Label
+var fps_lbl: Label
 var blur_overlay: ColorRect
 
 
@@ -75,7 +78,7 @@ func _ready() -> void:
 	mission_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
 	top_card.add_child(mission_lbl)
 
-	# Top-right: Rain toggle + speed readout
+	# Top-right: Rain toggle + GFX mode + FPS counter + speed readout
 	rain_btn = Button.new()
 	rain_btn.text = "RAIN: ON"
 	rain_btn.anchor_left = 1.0
@@ -83,18 +86,42 @@ func _ready() -> void:
 	rain_btn.offset_left = -150
 	rain_btn.offset_right = -20
 	rain_btn.offset_top = 18
-	rain_btn.offset_bottom = 62
+	rain_btn.offset_bottom = 60
 	rain_btn.pressed.connect(func(): emit_signal("rain_toggle_pressed"))
 	add_child(rain_btn)
+
+	gfx_btn = Button.new()
+	gfx_btn.text = "GFX: MED"
+	gfx_btn.anchor_left = 1.0
+	gfx_btn.anchor_right = 1.0
+	gfx_btn.offset_left = -286
+	gfx_btn.offset_right = -160
+	gfx_btn.offset_top = 18
+	gfx_btn.offset_bottom = 60
+	gfx_btn.pressed.connect(func(): emit_signal("gfx_toggle_pressed"))
+	add_child(gfx_btn)
+
+	fps_lbl = Label.new()
+	fps_lbl.text = "FPS: --"
+	fps_lbl.anchor_left = 1.0
+	fps_lbl.anchor_right = 1.0
+	fps_lbl.offset_left = -150
+	fps_lbl.offset_right = -20
+	fps_lbl.offset_top = 64
+	fps_lbl.offset_bottom = 88
+	fps_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fps_lbl.add_theme_font_size_override("font_size", 15)
+	fps_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.65))
+	add_child(fps_lbl)
 
 	speed_lbl = Label.new()
 	speed_lbl.text = ""
 	speed_lbl.anchor_left = 1.0
 	speed_lbl.anchor_right = 1.0
 	speed_lbl.offset_left = -180
-	speed_lbl.offset_right = -24
-	speed_lbl.offset_top = 72
-	speed_lbl.offset_bottom = 104
+	speed_lbl.offset_right = -20
+	speed_lbl.offset_top = 90
+	speed_lbl.offset_bottom = 122
 	speed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	speed_lbl.add_theme_font_size_override("font_size", 20)
 	speed_lbl.add_theme_color_override("font_color", Color(0.98, 0.80, 0.28))
@@ -242,6 +269,19 @@ func set_speed(kmh: int, show_it: bool) -> void:
 
 func set_rain_label(on: bool) -> void:
 	rain_btn.text = "RAIN: ON" if on else "RAIN: OFF"
+
+
+func set_gfx_label(mode_name: String) -> void:
+	gfx_btn.text = "GFX: " + mode_name
+
+
+func set_fps(fps: int) -> void:
+	if fps_lbl != null:
+		fps_lbl.text = "FPS: %d" % fps
+		fps_lbl.add_theme_color_override(
+			"font_color",
+			Color(0.35, 0.98, 0.58) if fps >= 40 else (Color(0.98, 0.80, 0.25) if fps >= 28 else Color(1.0, 0.35, 0.30))
+		)
 
 
 func _input(event: InputEvent) -> void:
