@@ -15,19 +15,28 @@ var exit_offset: Vector3 = Vector3(-2.3, 0.2, 0.0)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
-@onready var cam_rig: Node3D = Node3D.new()
-@onready var chase_cam: Camera3D = Camera3D.new()
+var cam_rig: Node3D
+var spring_arm: SpringArm3D
+var chase_cam: Camera3D
 
 
 func _ready() -> void:
+	cam_rig = Node3D.new()
 	cam_rig.name = "CamRig"
+	cam_rig.position = Vector3(0.0, 2.2, 0.0)
 	add_child(cam_rig)
+
+	spring_arm = SpringArm3D.new()
+	spring_arm.spring_length = 7.2
+	spring_arm.margin = 0.35
+	spring_arm.rotation_degrees = Vector3(-14.0, 180.0, 0.0)
+	cam_rig.add_child(spring_arm)
+
+	chase_cam = Camera3D.new()
 	chase_cam.name = "ChaseCam"
 	chase_cam.fov = 68.0
-	chase_cam.far = 360.0
-	chase_cam.position = Vector3(0.0, 3.1, -6.8)
-	chase_cam.rotation_degrees = Vector3(-14.0, 180.0, 0.0)
-	cam_rig.add_child(chase_cam)
+	chase_cam.far = 420.0
+	spring_arm.add_child(chase_cam)
 
 
 func set_driven(active: bool) -> void:
@@ -70,10 +79,10 @@ func _physics_process(delta: float) -> void:
 	velocity.x = forward.x * current_speed
 	velocity.z = forward.z * current_speed
 	move_and_slide()
-	# Dynamic FOV speed punch (feels like motion blur / acceleration!)
-	if is_driven:
+
+	if is_driven and chase_cam != null:
 		var target_fov := 68.0 + clampf(abs(current_speed) / max_speed, 0.0, 1.0) * 14.0
 		chase_cam.fov = lerpf(chase_cam.fov, target_fov, 6.0 * delta)
-	# Clamp inside expanded Mumbai promenade slice
-	global_position.x = clampf(global_position.x, -46.0, 46.0)
-	global_position.z = clampf(global_position.z, -165.0, 165.0)
+
+	global_position.x = clampf(global_position.x, -120.0, 120.0)
+	global_position.z = clampf(global_position.z, -240.0, 240.0)

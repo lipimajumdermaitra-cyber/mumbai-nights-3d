@@ -1,6 +1,7 @@
 .godot/
 build/
 apk_out/
+apk_opt/
 assets/models/*.glb
 assets/models/*.import
 __pycache__/

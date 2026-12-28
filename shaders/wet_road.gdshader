@@ -5,6 +5,7 @@ uniform vec3 asphalt_color : source_color = vec3(0.055, 0.06, 0.072);
 uniform vec3 puddle_tint : source_color = vec3(0.022, 0.028, 0.046);
 uniform vec3 lane_color : source_color = vec3(0.90, 0.80, 0.54);
 uniform float puddle_amount : hint_range(0.0, 1.0) = 0.56;
+uniform float wetness : hint_range(0.0, 1.0) = 0.85;
 uniform float rain_speed : hint_range(0.5, 6.0) = 2.6;
 uniform float world_scale : hint_range(0.05, 1.0) = 0.12;
 uniform float ao_edge_width : hint_range(0.5, 4.0) = 2.2;
@@ -44,12 +45,14 @@ void vertex() {
 
 void fragment() {
     vec2 wp = v_world_pos.xz;
-    // Fast 2-octave noise tuned for Adreno 610 (Snapdragon 680)
     float macro = noise(wp * world_scale) * 0.68 + noise(wp * world_scale * 2.1 + vec2(3.1, 7.4)) * 0.32;
     float micro = noise(wp * 3.4);
-    float puddle = smoothstep(1.0 - puddle_amount - 0.14, 1.0 - puddle_amount + 0.12, macro);
+    float eff_puddle = puddle_amount * wetness;
+    float puddle = smoothstep(1.0 - eff_puddle - 0.14, 1.0 - eff_puddle + 0.12, macro) * step(0.05, wetness);
 
-    vec3 col = asphalt_color * (0.80 + micro * 0.40);
+    vec3 dry_col = asphalt_color * (1.28 + micro * 0.44);
+    vec3 wet_col = asphalt_color * (0.76 + micro * 0.36);
+    vec3 col = mix(dry_col, wet_col, wetness);
     col = mix(col, puddle_tint, puddle * 0.68);
 
     // Road markings (dashed center + solid shoulders + crosswalks)
@@ -58,21 +61,22 @@ void fragment() {
     float edge_r = step(abs(wp.x - 9.2), 0.18);
     float crosswalk = step(abs(mod(wp.y + 30.0, 60.0) - 30.0), 2.2) * step(0.5, fract(wp.x * 0.9)) * step(abs(wp.x), 8.8);
     float paint = clamp(center_line + edge_l + edge_r + crosswalk * 0.72, 0.0, 1.0);
-    col = mix(col, lane_color * 0.85, paint * (0.78 - puddle * 0.25));
+    col = mix(col, lane_color * 0.88, paint * (0.82 - puddle * 0.28));
 
     // Curb Ambient Occlusion
     float edge_dist = min(abs(wp.x + 12.0), abs(wp.x - 12.0));
-    float ao = mix(0.46, 1.0, smoothstep(0.0, ao_edge_width, edge_dist));
+    float ao = mix(0.48, 1.0, smoothstep(0.0, ao_edge_width, edge_dist));
 
-    // Lightweight normal map + single ripple pass
-    float rip = ripple(wp * 0.88, TIME * rain_speed);
-    float nx = (micro - 0.5) * (1.0 - puddle) * 0.22 + rip * puddle * 0.28;
-    float nz = (noise(wp * 3.4 + vec2(4.2, 1.9)) - 0.5) * (1.0 - puddle) * 0.22 + rip * puddle * 0.28;
+    // Normal perturbation + dynamic rain ripples
+    float rip = ripple(wp * 0.88, TIME * rain_speed) * wetness;
+    float nx = (micro - 0.5) * (1.0 - puddle) * 0.22 + rip * puddle * 0.30;
+    float nz = (noise(wp * 3.4 + vec2(4.2, 1.9)) - 0.5) * (1.0 - puddle) * 0.22 + rip * puddle * 0.30;
 
+    float base_rough = mix(mix(0.76, 0.92, micro), mix(0.42, 0.68, micro), wetness);
     ALBEDO = col;
     AO = ao;
-    METALLIC = puddle * 0.30;
-    ROUGHNESS = mix(mix(0.50, 0.78, micro), 0.04, puddle);
-    SPECULAR = mix(0.45, 0.95, puddle);
+    METALLIC = puddle * 0.32;
+    ROUGHNESS = mix(base_rough, 0.04, puddle);
+    SPECULAR = mix(0.32, 0.96, max(puddle, wetness * 0.45));
     NORMAL = normalize(vec3(nx, nz, 1.0));
 }
