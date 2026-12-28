@@ -1,0 +1,7 @@
+.godot/
+build/
+assets/models/*.glb
+assets/models/*.import
+__pycache__/
+*.pyc
+*.log
