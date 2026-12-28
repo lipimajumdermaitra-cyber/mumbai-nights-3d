@@ -48,13 +48,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android build-tools & platform 34
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SM="$(command -v sdkmanager || ls "$SDK"/cmdline-tools/*/bin/sdkmanager | tail -n 1)"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
 
       - name: Cache Godot ${{ env.GODOT_VERSION }} + Templates
         id: cache-godot
