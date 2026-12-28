@@ -6,7 +6,7 @@ uniform vec3 shallow_color : source_color = vec3(0.04, 0.22, 0.28);
 uniform vec3 foam_color : source_color = vec3(0.84, 0.90, 0.95);
 uniform float wave_strength : hint_range(0.0, 1.5) = 0.55;
 uniform float wave_speed : hint_range(0.2, 3.0) = 1.1;
-uniform float shore_x : float = -22.5;
+uniform float shore_x = -22.5;
 
 varying vec3 v_world;
 
