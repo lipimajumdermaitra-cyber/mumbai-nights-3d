@@ -116,5 +116,5 @@ func _physics_process(delta: float) -> void:
 		body_mesh.position.y = lerpf(body_mesh.position.y, 0.0, 10.0 * delta)
 
 	move_and_slide()
-	global_position.x = clampf(global_position.x, -42.0, 42.0)
-	global_position.z = clampf(global_position.z, -110.0, 110.0)
+	global_position.x = clampf(global_position.x, -46.0, 46.0)
+	global_position.z = clampf(global_position.z, -165.0, 165.0)

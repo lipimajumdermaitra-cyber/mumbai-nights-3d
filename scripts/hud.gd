@@ -26,9 +26,17 @@ var drive_panel: Control
 var mission_lbl: Label
 var cash_lbl: Label
 var speed_lbl: Label
+var blur_overlay: ColorRect
 
 
 func _ready() -> void:
+	# Speed-reactive motion blur edge tint overlay (behind controls)
+	blur_overlay = ColorRect.new()
+	blur_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	blur_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blur_overlay.color = Color(0.05, 0.08, 0.14, 0.0)
+	add_child(blur_overlay)
+
 	# Top-left HUD bar: Cash + Mission + Distance
 	var top_card := Panel.new()
 	top_card.position = Vector2(20, 18)
@@ -227,6 +235,9 @@ func set_cash(amount: int) -> void:
 
 func set_speed(kmh: int, show_it: bool) -> void:
 	speed_lbl.text = "%d km/h" % kmh if show_it else ""
+	if blur_overlay != null:
+		var a := clampf((kmh - 35.0) / 85.0, 0.0, 0.20) if show_it else 0.0
+		blur_overlay.color = Color(0.04, 0.07, 0.14, a)
 
 
 func set_rain_label(on: bool) -> void:

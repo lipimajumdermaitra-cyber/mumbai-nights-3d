@@ -70,6 +70,10 @@ func _physics_process(delta: float) -> void:
 	velocity.x = forward.x * current_speed
 	velocity.z = forward.z * current_speed
 	move_and_slide()
-	# Clamp inside playable promenade slice
-	global_position.x = clampf(global_position.x, -42.0, 42.0)
-	global_position.z = clampf(global_position.z, -110.0, 110.0)
+	# Dynamic FOV speed punch (feels like motion blur / acceleration!)
+	if is_driven:
+		var target_fov := 68.0 + clampf(abs(current_speed) / max_speed, 0.0, 1.0) * 14.0
+		chase_cam.fov = lerpf(chase_cam.fov, target_fov, 6.0 * delta)
+	# Clamp inside expanded Mumbai promenade slice
+	global_position.x = clampf(global_position.x, -46.0, 46.0)
+	global_position.z = clampf(global_position.z, -165.0, 165.0)

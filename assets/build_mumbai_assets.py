@@ -112,10 +112,18 @@ def build_kaali_peeli_taxi():
     box("RearBumper", (0, 2.10, 0.42), (1.76, 0.16, 0.14), chrome, bevel=0.03)
     # Front grille
     box("Grille", (0, -2.06, 0.66), (0.92, 0.05, 0.22), chrome, bevel=0.01)
-    # Headlights & taillights
+    # Headlights & taillights + side mirrors + wipers + number plate
     for sx in (-0.64, 0.64):
         cyl("HL", (sx, -2.07, 0.68), 0.13, 0.08, head, verts=20, rot=(math.pi / 2, 0, 0))
         box("TL", (sx, 2.06, 0.68), (0.28, 0.08, 0.13), tail, bevel=0.015)
+        box("Mirror", (sx * 1.38, -0.78, 1.06), (0.18, 0.10, 0.11), chrome, bevel=0.02)
+    box("PlateF", (0, -2.14, 0.50), (0.48, 0.04, 0.13), yellow, bevel=0.008)
+    box("PlateR", (0, 2.14, 0.50), (0.48, 0.04, 0.13), yellow, bevel=0.008)
+    # Subtle chrome roof luggage rack
+    for sx in (-0.52, 0.52):
+        cyl("RackSide", (sx, 0.35, 1.59), 0.022, 1.15, chrome, verts=10, rot=(math.pi / 2, 0, 0))
+    for sy in (-0.15, 0.35, 0.85):
+        cyl("RackBar", (0, sy, 1.59), 0.02, 1.04, chrome, verts=10, rot=(0, math.pi / 2, 0))
     # 4 wheels
     for sx in (-0.82, 0.82):
         for sy in (-1.28, 1.28):
@@ -149,8 +157,12 @@ def build_auto_rickshaw():
     box("RearPanel", (0, 1.12, 1.05), (1.28, 0.12, 0.88), yellow, bevel=0.04)
     for sx in (-0.46, 0.46):
         box("TL", (sx, 1.18, 0.58), (0.18, 0.06, 0.11), tail, bevel=0.01)
-    # Single glowing headlight
+    # Single glowing headlight + front fender + handlebars + passenger seat
     cyl("HL", (0, -1.16, 0.74), 0.13, 0.09, head, verts=20, rot=(math.pi / 2, 0, 0))
+    box("Fender", (0, -0.94, 0.56), (0.28, 0.54, 0.14), yellow, bevel=0.04)
+    cyl("Handlebar", (0, -0.60, 0.96), 0.028, 0.78, chrome, verts=10, rot=(0, math.pi / 2, 0))
+    box("SeatBase", (0, 0.62, 0.64), (1.06, 0.52, 0.18), black, bevel=0.04)
+    box("SeatBack", (0, 0.88, 0.96), (1.06, 0.14, 0.56), black, bevel=0.04)
     # 3 wheels: 1 front, 2 rear
     build_wheel("W_Front", (0, -0.92, 0.26), 0.26, 0.16, rubber, chrome)
     build_wheel("W_RL", (-0.64, 0.68, 0.26), 0.26, 0.18, rubber, chrome)
@@ -184,6 +196,14 @@ def build_mumbai_building_a():
                 if (r * 5 + c) % 4 == 1:
                     continue
                 box(f"Win_{fy}_{r}_{c}", (x, fy * (d * 0.5 + 0.04), z), (1.35, 0.08, 1.65), m, bevel=0.02)
+    # Rooftop water tank & AC units + balconies
+    cyl("WaterTank", (-2.6, 1.2, h + 1.05), 1.05, 1.9, trim, verts=16)
+    for r in range(4):
+        z = 5.4 + r * 3.1
+        box(f"BalcSlab_{r}", (0, -d * 0.5 - 0.42, z), (w * 0.76, 0.85, 0.16), trim, bevel=0.02)
+        box(f"BalcRail_{r}", (0, -d * 0.5 - 0.80, z + 0.52), (w * 0.76, 0.08, 0.88), trim, bevel=0.01)
+        if r % 2 == 0:
+            box(f"AC_{r}", (3.4, -d * 0.5 - 0.28, z + 0.55), (0.72, 0.36, 0.48), trim, bevel=0.02)
     export_glb("mumbai_building_a.glb")
 
 
@@ -255,6 +275,32 @@ def build_palm_tree():
     export_glb("palm_tree.glb")
 
 
+def build_bus_stop():
+    clear_scene()
+    steel = make_mat("BusSteel", (0.14, 0.16, 0.19), metal=0.88, rough=0.30)
+    red = make_mat("BestRed", (0.78, 0.12, 0.10), metal=0.35, rough=0.28)
+    glass = make_mat("BusGlass", (0.12, 0.22, 0.28), metal=0.25, rough=0.08)
+    glow = make_mat("RouteGlow", (1.0, 0.84, 0.42), emit=(1.0, 0.82, 0.36), emit_strength=5.5)
+    for sx in (-2.1, 2.1):
+        cyl("Post", (sx, 0.65, 1.45), 0.08, 2.9, steel, verts=14)
+    box("Roof", (0, 0.0, 2.92), (4.8, 1.95, 0.18), red, bevel=0.04)
+    box("BackPanel", (0, 0.78, 1.45), (4.1, 0.08, 2.15), glass, bevel=0.01)
+    box("Bench", (0, 0.35, 0.52), (3.4, 0.48, 0.12), steel, bevel=0.02)
+    box("RouteSign", (0, -0.92, 2.75), (2.4, 0.10, 0.36), glow, bevel=0.01)
+    export_glb("bus_stop.glb")
+
+
+def build_sea_railing():
+    clear_scene()
+    concrete = make_mat("RailConcrete", (0.24, 0.25, 0.27), rough=0.68)
+    iron = make_mat("RailIron", (0.12, 0.14, 0.16), metal=0.82, rough=0.38)
+    for sx in (-2.0, 2.0):
+        box(f"Post_{sx}", (sx, 0, 0.58), (0.24, 0.24, 1.16), concrete, bevel=0.02)
+    box("RailTop", (0, 0, 1.02), (4.2, 0.07, 0.07), iron, bevel=0.01)
+    box("RailMid", (0, 0, 0.62), (4.2, 0.05, 0.05), iron, bevel=0.01)
+    export_glb("sea_railing.glb")
+
+
 if __name__ == "__main__":
     build_kaali_peeli_taxi()
     build_auto_rickshaw()
@@ -263,4 +309,6 @@ if __name__ == "__main__":
     build_street_lamp()
     build_tetrapod()
     build_palm_tree()
+    build_bus_stop()
+    build_sea_railing()
     print("All Mumbai 3D assets exported successfully!")
